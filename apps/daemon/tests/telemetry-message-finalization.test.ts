@@ -81,10 +81,10 @@ describe('Langfuse message finalization gate', () => {
   it('keeps non-discovery form answers active without forcing the build transition', () => {
     const prompt = composeChatUserRequestForAgent(
       '## user\ninitial brief',
-      '[form answers - task-type]\n- taskType: Slide deck',
+      '[form answers - preferences]\n- theme: Dark',
     );
 
-    expect(prompt).toContain('The user has answered the task-type form.');
+    expect(prompt).toContain('The user has answered the preferences form.');
     expect(prompt).toContain('Treat these form answers as the active user turn');
     expect(prompt).not.toContain('build now instead of asking another brief');
   });
