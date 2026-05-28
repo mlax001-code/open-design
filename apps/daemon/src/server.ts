@@ -11052,7 +11052,12 @@ export async function startServer({
     // this run. The original main-side hunk also re-declared `const send`
     // here; on this branch `send` was hoisted into the AMR preflight
     // earlier, so we keep only the new `runStartTimeMs` declaration.
-    const runStartTimeMs = Date.now();
+    //
+    // Floor to the second boundary so the mtime comparison works correctly
+    // on filesystems with 1-second timestamp resolution (e.g. GitHub Actions
+    // Linux runners): a file written after this point will always have
+    // mtimeMs >= runStartTimeMs regardless of sub-second truncation.
+    const runStartTimeMs = Math.floor(Date.now() / 1000) * 1000;
     const inactivityTimeoutMs = resolveChatRunInactivityTimeoutMs();
     const artifactQuietPeriodMs = resolveChatRunArtifactQuietPeriodMs();
     const inactivityKillGraceMs = 3_000;
