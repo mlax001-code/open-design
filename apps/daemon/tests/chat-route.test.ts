@@ -1506,7 +1506,13 @@ process.stdin.on('end', () => {
     }
   });
 
-  it('antigravity spawns agy with chat subcommand and delivers the prompt via stdin', async () => {
+  it('antigravity fails with AGENT_UNAVAILABLE even when agy is on PATH because agy chat - emits only a stdin-file notice, not the model answer', async () => {
+    // agy 1.107.0: `agy chat -` exits 0 but only emits a stdin-file notice on
+    // stdout instead of the actual model answer. Since streamFormat is 'plain',
+    // OD would forward that notice as the assistant text and mark the run
+    // succeeded. The adapter is disabled until upstream ships a headless stdout
+    // mode (upstream #76 / #119). This test pins the OD-visible failure so a
+    // future re-enable cannot silently revert to the spurious-success path.
     await withFakeAgent(
       'agy',
       `
@@ -1515,17 +1521,10 @@ if (args[0] === '--version') {
   console.log('agy 1.107.0-test');
   process.exit(0);
 }
-let stdinData = '';
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', (chunk) => { stdinData += chunk; });
+// Simulates the stdin-file notice agy chat - prints instead of a model answer.
+process.stdin.resume();
 process.stdin.on('end', () => {
-  const checks = [
-    args[0] === 'chat' ? 'has-chat-subcommand' : 'missing-chat-subcommand',
-    args[1] === '-' ? 'has-stdin-sentinel' : 'missing-stdin-sentinel',
-    !args.includes('-p') ? 'no-p-flag' : 'has-p-flag',
-    stdinData.includes('antigravity-test-prompt') ? 'prompt-on-stdin' : 'prompt-not-on-stdin',
-  ];
-  console.log(checks.join('\\n'));
+  console.log("Reading prompt from file '-'...");
   process.exit(0);
 });
 `,
@@ -1545,17 +1544,13 @@ process.stdin.on('end', () => {
         const eventsResponse = await fetch(`${baseUrl}/api/runs/${runId}/events`, {
           signal: eventsController.signal,
         });
-        const eventsBody = await readSseUntil(eventsResponse, 'event: final');
+        const eventsBody = await readSseUntil(eventsResponse, 'event: error');
         eventsController.abort();
+        const statusBody = await waitForRunStatus(baseUrl, runId);
 
-        expect(eventsBody).toContain('has-chat-subcommand');
-        expect(eventsBody).toContain('has-stdin-sentinel');
-        expect(eventsBody).toContain('no-p-flag');
-        expect(eventsBody).toContain('prompt-on-stdin');
-        expect(eventsBody).not.toContain('missing-chat-subcommand');
-        expect(eventsBody).not.toContain('missing-stdin-sentinel');
-        expect(eventsBody).not.toContain('has-p-flag');
-        expect(eventsBody).not.toContain('prompt-not-on-stdin');
+        expect(eventsBody).toContain('AGENT_UNAVAILABLE');
+        expect(eventsBody).not.toContain('"status":"succeeded"');
+        expect(statusBody.status).toBe('failed');
       },
     );
   });

@@ -12,6 +12,12 @@ export const antigravityAgentDef = {
   },
   promptViaStdin: true,
   streamFormat: 'plain',
+  // agy 1.107.0: `agy chat -` reads the prompt from stdin but only emits a
+  // stdin-file notice on stdout — the actual model answer never reaches OD.
+  // Upstream issues #76 (non-TTY mode) and #119 (--output-format stream-json)
+  // track the headless stdout contract. Until one lands, mark disabled so the
+  // adapter cannot produce a spurious-success run showing the notice as the answer.
+  disabled: true,
   installUrl: 'https://antigravity.google/cli',
   docsUrl: 'https://antigravity.google/docs/cli-overview',
 } satisfies RuntimeAgentDef;

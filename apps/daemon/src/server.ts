@@ -10369,6 +10369,8 @@ export async function startServer({
       );
     if (!def.bin)
       return design.runs.fail(run, 'AGENT_UNAVAILABLE', 'agent has no binary');
+    if (def.disabled)
+      return design.runs.fail(run, 'AGENT_UNAVAILABLE', 'agent awaits upstream headless output support');
     const safeCommentAttachments =
       normalizeCommentAttachments(commentAttachments);
     if (

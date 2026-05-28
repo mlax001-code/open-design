@@ -101,6 +101,13 @@ export type RuntimeAgentDef = {
     | 'opencode-env-content';
   installUrl?: string;
   docsUrl?: string;
+  // Set true to unconditionally mark this adapter as unavailable, even when
+  // the binary is found on PATH. Use this when the CLI exists but lacks a
+  // headless stdout mode that OD's plain-text or structured stream contract
+  // requires (e.g. agy chat - emits only a stdin-file notice, not the answer).
+  // Detection skips the version probe and server.ts fails any chat/run request
+  // with AGENT_UNAVAILABLE so no spurious-success output reaches the user.
+  disabled?: boolean;
   // Optional name of a daemon-process environment variable that overrides
   // the default model id when the chat run reaches the spawn layer with
   // null or the synthetic 'default'. Used by adapters whose CLI rejects

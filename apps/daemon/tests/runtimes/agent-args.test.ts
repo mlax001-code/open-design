@@ -450,14 +450,18 @@ test('qwen args check promptViaStdin, base args, model args and exclude `-` sent
   assert.equal(withModel.includes('-'), false);
 });
 
-// `agy chat -` is the correct non-interactive chat entrypoint (agy 1.107.0+).
-// `chat` is the subcommand; `-` is the stdin sentinel for the prompt body.
-// The earlier `-p -` shape was wrong: `-p` is not a known flag in the live
-// CLI, so `agy -p -` exits 0 but prints only a generic usage line to stdout.
-test('antigravity uses chat subcommand and pipes prompt via stdin', () => {
+// agy 1.107.0: `agy chat -` exits 0 but only emits a stdin-file notice on
+// stdout — the actual model answer never reaches OD. The earlier `-p -` shape
+// was wrong for a different reason: `-p` is an unknown flag. Both shapes fail
+// to satisfy the `plain` runtime contract. The adapter is marked disabled
+// (disabled: true) until upstream ships a headless stdout mode (issues #76 /
+// #119). buildArgs still returns ['chat', '-'] so the argv contract is pinned
+// and will be ready when the upstream flag lands.
+test('antigravity buildArgs returns chat subcommand shape and adapter is disabled until upstream headless mode lands', () => {
   assert.equal(antigravity.bin, 'agy');
   assert.equal(antigravity.streamFormat, 'plain');
   assert.equal(antigravity.promptViaStdin, true);
+  assert.equal(antigravity.disabled, true);
 
   const args = antigravity.buildArgs('write hello world', [], [], {});
   assert.deepEqual(args, ['chat', '-']);
