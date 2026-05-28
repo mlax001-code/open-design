@@ -8,7 +8,7 @@ export const antigravityAgentDef = {
   versionArgs: ['--version'],
   fallbackModels: [DEFAULT_MODEL_OPTION],
   buildArgs: (_prompt, _imagePaths, _extra = [], _options = {}) => {
-    return ['-p', '-'];
+    return ['chat', '-'];
   },
   promptViaStdin: true,
   streamFormat: 'plain',

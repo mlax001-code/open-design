@@ -1505,6 +1505,60 @@ process.stdin.on('end', () => {
       }
     }
   });
+
+  it('antigravity spawns agy with chat subcommand and delivers the prompt via stdin', async () => {
+    await withFakeAgent(
+      'agy',
+      `
+const args = process.argv.slice(2);
+if (args[0] === '--version') {
+  console.log('agy 1.107.0-test');
+  process.exit(0);
+}
+let stdinData = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => { stdinData += chunk; });
+process.stdin.on('end', () => {
+  const checks = [
+    args[0] === 'chat' ? 'has-chat-subcommand' : 'missing-chat-subcommand',
+    args[1] === '-' ? 'has-stdin-sentinel' : 'missing-stdin-sentinel',
+    !args.includes('-p') ? 'no-p-flag' : 'has-p-flag',
+    stdinData.includes('antigravity-test-prompt') ? 'prompt-on-stdin' : 'prompt-not-on-stdin',
+  ];
+  console.log(checks.join('\\n'));
+  process.exit(0);
+});
+`,
+      async () => {
+        const createResponse = await fetch(`${baseUrl}/api/runs`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            agentId: 'antigravity',
+            message: 'antigravity-test-prompt',
+          }),
+        });
+        expect(createResponse.status).toBe(202);
+        const { runId } = await createResponse.json() as { runId: string };
+
+        const eventsController = new AbortController();
+        const eventsResponse = await fetch(`${baseUrl}/api/runs/${runId}/events`, {
+          signal: eventsController.signal,
+        });
+        const eventsBody = await readSseUntil(eventsResponse, 'event: final');
+        eventsController.abort();
+
+        expect(eventsBody).toContain('has-chat-subcommand');
+        expect(eventsBody).toContain('has-stdin-sentinel');
+        expect(eventsBody).toContain('no-p-flag');
+        expect(eventsBody).toContain('prompt-on-stdin');
+        expect(eventsBody).not.toContain('missing-chat-subcommand');
+        expect(eventsBody).not.toContain('missing-stdin-sentinel');
+        expect(eventsBody).not.toContain('has-p-flag');
+        expect(eventsBody).not.toContain('prompt-not-on-stdin');
+      },
+    );
+  });
 });
 
 describe('daemon run creation during shutdown', () => {

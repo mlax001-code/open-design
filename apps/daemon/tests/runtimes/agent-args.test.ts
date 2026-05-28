@@ -450,18 +450,21 @@ test('qwen args check promptViaStdin, base args, model args and exclude `-` sent
   assert.equal(withModel.includes('-'), false);
 });
 
-// `agy` v1.0.3 takes the prompt as the value of `-p` (the flag is named
-test('antigravity pipes prompt via stdin with -p - sentinel', () => {
+// `agy chat -` is the correct non-interactive chat entrypoint (agy 1.107.0+).
+// `chat` is the subcommand; `-` is the stdin sentinel for the prompt body.
+// The earlier `-p -` shape was wrong: `-p` is not a known flag in the live
+// CLI, so `agy -p -` exits 0 but prints only a generic usage line to stdout.
+test('antigravity uses chat subcommand and pipes prompt via stdin', () => {
   assert.equal(antigravity.bin, 'agy');
   assert.equal(antigravity.streamFormat, 'plain');
   assert.equal(antigravity.promptViaStdin, true);
 
   const args = antigravity.buildArgs('write hello world', [], [], {});
-  assert.deepEqual(args, ['-p', '-']);
+  assert.deepEqual(args, ['chat', '-']);
 
   const withModel = antigravity.buildArgs('hi', [], [], { model: 'gemini-3-pro' });
   assert.equal(withModel.includes('--model'), false);
-  assert.deepEqual(withModel, ['-p', '-']);
+  assert.deepEqual(withModel, ['chat', '-']);
 
   assert.equal(antigravity.maxPromptArgBytes, undefined);
 
