@@ -1433,7 +1433,7 @@ process.stdin.on('end', () => {
           const transcriptIdx = prompt.indexOf('## Full conversation transcript');
           expect(transitionIdx).toBeGreaterThan(-1);
           expect(transcriptIdx).toBeGreaterThan(transitionIdx);
-          expect(prompt).toContain('The user has answered the discovery form. Do not emit another discovery form.');
+          expect(prompt).toContain('The user has answered the discovery form. Do NOT emit another <question-form> of any kind. The brief is locked.');
           expect(prompt).toContain('Continue with RULE 2 / RULE 3 now.');
           expect(prompt).toContain(formAnswers);
         },
