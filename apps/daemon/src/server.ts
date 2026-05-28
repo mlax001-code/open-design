@@ -10696,12 +10696,20 @@ export async function startServer({
     // instructions and request) — see server.ts:9920 composer notes.
     const ECHO_GUARD =
       '\n\n(Do not quote, restate, or echo the # Instructions block above in your reply. Begin your response with the answer to the # User request below.)';
-    const formAlreadyAnswered = FORM_ANSWERS_HEADER_RE.test(
+    const formAnswersMatch = FORM_ANSWERS_HEADER_RE.exec(
       typeof currentPrompt === 'string' ? currentPrompt : '',
     );
-    const formOverride = formAlreadyAnswered
-      ? '## OVERRIDE — form already answered\nThe user has already submitted their form answers (see # User request below). Do NOT emit any `<question-form>` tag. RULE 1 does NOT apply — the discovery/task-type form is done. Proceed to RULE 2 / RULE 3 and build the artifact.\n\n'
-      : '';
+    const formOverride = (() => {
+      if (!formAnswersMatch) return '';
+      const rawFormId = (formAnswersMatch[1] || 'form').trim() || 'form';
+      const formId = rawFormId.replace(/[^\w.-]/g, '') || 'form';
+      const isDiscovery =
+        formId.toLowerCase() === 'discovery' || formId.toLowerCase() === 'task-type';
+      if (isDiscovery) {
+        return '## OVERRIDE — form already answered\nThe user has already submitted their form answers (see # User request below). Do NOT emit any `<question-form>` tag. RULE 1 does NOT apply — the discovery/task-type form is done. Proceed to RULE 2 / RULE 3 and build the artifact.\n\n';
+      }
+      return `## OVERRIDE — form already answered\nThe user has already submitted their ${formId} form answers (see # User request below). Do NOT emit any \`<question-form>\` tag for this form again. Treat the submitted answers as the active user turn.\n\n`;
+    })();
     const composed = [
       instructionPrompt
         ? `# Instructions (read first)\n\n${formOverride}${instructionPrompt}${cwdHint}${linkedDirsHint}${ECHO_GUARD}\n\n---\n`

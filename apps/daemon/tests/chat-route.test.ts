@@ -1506,6 +1506,73 @@ process.stdin.on('end', () => {
     }
   });
 
+  it('non-discovery form answers get a generic override without the RULE 2 / RULE 3 build directive', async () => {
+    const captureDir = mkdtempSync(join(tmpdir(), 'od-form-answer-nondiscovery-'));
+    tempDirs.push(captureDir);
+    const capturePath = join(captureDir, 'prompt.txt');
+    const previousCapturePath = process.env.OD_CAPTURE_PROMPT_PATH;
+    process.env.OD_CAPTURE_PROMPT_PATH = capturePath;
+    try {
+      await withFakeAgent(
+        'opencode',
+        `
+const fs = require('node:fs');
+let input = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => { input += chunk; });
+process.stdin.on('end', () => {
+  fs.writeFileSync(process.env.OD_CAPTURE_PROMPT_PATH, input, 'utf8');
+  console.log(JSON.stringify({ type: 'text', part: { text: 'ok' } }));
+});
+`,
+        async () => {
+          const formAnswers = [
+            '[form answers — preferences]',
+            '- theme: Dark',
+            '- language: TypeScript',
+          ].join('\n');
+          const transcript = [
+            '## user',
+            'Set up my preferences.',
+            '',
+            '## assistant',
+            '<question-form id="preferences" title="Your preferences"></question-form>',
+            '',
+            '## user',
+            formAnswers,
+          ].join('\n');
+
+          const createResponse = await fetch(`${baseUrl}/api/runs`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              agentId: 'opencode',
+              message: transcript,
+              currentPrompt: formAnswers,
+            }),
+          });
+          expect(createResponse.status).toBe(202);
+          const { runId } = await createResponse.json() as { runId: string };
+          const statusBody = await waitForRunStatus(baseUrl, runId);
+
+          expect(statusBody.status).toBe('succeeded');
+          expect(existsSync(capturePath)).toBe(true);
+          const prompt = readFileSync(capturePath, 'utf8');
+          expect(prompt).toContain('## OVERRIDE — form already answered');
+          expect(prompt).toContain('Treat the submitted answers as the active user turn');
+          expect(prompt).not.toContain('RULE 2 / RULE 3 and build the artifact');
+          expect(prompt).not.toContain('discovery/task-type form is done');
+        },
+      );
+    } finally {
+      if (previousCapturePath == null) {
+        delete process.env.OD_CAPTURE_PROMPT_PATH;
+      } else {
+        process.env.OD_CAPTURE_PROMPT_PATH = previousCapturePath;
+      }
+    }
+  });
+
   it('antigravity fails with AGENT_UNAVAILABLE even when agy is on PATH because agy chat - emits only a stdin-file notice, not the model answer', async () => {
     // agy 1.107.0: `agy chat -` exits 0 but only emits a stdin-file notice on
     // stdout instead of the actual model answer. Since streamFormat is 'plain',
